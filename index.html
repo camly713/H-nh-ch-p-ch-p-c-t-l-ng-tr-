@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Học liệu Số: Hình học Không gian 3D</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        window.MathJax = {
+            tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] },
+            svg: { fontCache: 'global' }
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;700;800&display=swap');
+        body { margin: 0; overflow: hidden; font-family: 'Plus Jakarta Sans', sans-serif; touch-action: none; }
+        #canvas-container { width: 100%; height: 100vh; background: radial-gradient(circle at top right, #1e293b, #0f172a); }
+        .glass-panel { background: rgba(255, 255, 255, 0.88); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.4); }
+        
+        .view-switcher-container {
+            position: relative;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 4px;
+            background: rgba(15, 23, 42, 0.05);
+            padding: 4px;
+            border-radius: 16px;
+            border: 1px solid rgba(0,0,0,0.03);
+            isolation: isolate;
+        }
+        .view-indicator {
+            position: absolute;
+            top: 4px;
+            left: 4px;
+            width: calc(50% - 4px);
+            height: calc(50% - 4px);
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08), 0 2px 4px rgba(79, 70, 229, 0.1);
+            transition: all 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+            z-index: -1;
+        }
+        .btn-view {
+            @apply flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-[10px] font-extrabold transition-all duration-300;
+            color: #64748b;
+            position: relative;
+            z-index: 1;
+        }
+        .active-view { color: #4f46e5; }
+        .btn-view:active { transform: scale(0.96); }
+
+        .label-node { 
+            position: absolute; color: white; background: rgba(15, 23, 42, 0.9); 
+            padding: 3px 10px; border-radius: 8px; font-size: 11px; pointer-events: none;
+            transform: translate(-50%, -50%); font-weight: 800;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1);
+            letter-spacing: 0.5px;
+            white-space: nowrap;
+        }
+        .label-center { background: rgba(239, 68, 68, 0.95) !important; border-color: rgba(255,255,255,0.3) !important; }
+
+        input[type="range"] { accent-color: #4f46e5; height: 5px; }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none; appearance: none;
+            width: 16px; height: 16px; background: white; border: 3px solid #4f46e5;
+            border-radius: 50%; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+        }
+
+        #theory-panel, #legend-panel {
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            max-height: 0;
+            overflow: hidden;
+            opacity: 0;
+            margin-top: 0;
+        }
+        #theory-panel.active {
+            max-height: 800px;
+            opacity: 1;
+            margin-top: 0.5rem;
+        }
+        #legend-panel.active {
+            max-height: 500px;
+            opacity: 1;
+            margin-top: 0.5rem;
+        }
+        .def-item { @apply border-l-2 border-indigo-200 pl-3 py-1; }
+        .def-title { @apply text-[10px] font-[900] text-indigo-900 uppercase tracking-tight block mb-0.5; }
+        .def-desc { @apply text-[10px] text-indigo-800 font-medium leading-tight; }
+
+        /* Animation class to collapse sidebar on mobile dynamically */
+        .sidebar-transition {
+            transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+    </style>
+</head>
+<body class="bg-slate-900 select-none">
+
+    <!-- Floating Toggle Button for Mobile Screens -->
+    <button id="toggle-ui-btn" onclick="toggleSidebarLayout()" class="fixed bottom-6 right-6 md:hidden z-50 p-4 bg-indigo-600 text-white rounded-full shadow-2xl flex items-center justify-center border border-indigo-400/30">
+        <svg id="toggle-icon-show" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path>
+        </svg>
+        <svg id="toggle-icon-hide" class="w-6 h-6 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"></path>
+        </svg>
+    </button>
+
+    <div id="ui-overlay" class="absolute top-0 left-0 p-4 z-10 pointer-events-none w-full h-full flex flex-col md:flex-row gap-6 overflow-hidden">
+        
+        <!-- Sidebar điều khiển bên trái - Được thu nhỏ kích thước (md:w-[305px] & p-5) -->
+        <div id="left-sidebar" class="sidebar-transition glass-panel p-5 rounded-[2rem] shadow-[0_20px_50px_rgba(0,0,0,0.3)] pointer-events-auto w-full md:w-[305px] flex flex-col gap-4 border border-white/40 overflow-y-auto max-h-[85vh] md:max-h-screen">
+            <div>
+                <div class="flex items-center gap-2 mb-1">
+                    <div class="w-2.5 h-6 bg-indigo-600 rounded-full shadow-[0_0_12px_rgba(79,70,229,0.5)]"></div>
+                    <h1 class="text-xl font-[900] text-slate-900 tracking-tight leading-none">GeoLab<span class="text-indigo-600">3D</span></h1>
+                </div>
+                <div class="flex items-center gap-2 px-1">
+                    <span class="flex h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <p class="text-[9px] text-slate-400 uppercase tracking-[0.2em] font-extrabold">Studio Pro Edition</p>
+                </div>
+            </div>
+
+            <div class="space-y-1.5">
+                <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Mô hình hình học</label>
+                <div class="relative group">
+                    <select id="shape-selector" onchange="changeShape(this.value)" class="w-full p-3 bg-white/50 border border-slate-200/60 rounded-[1rem] text-xs font-bold text-slate-800 outline-none focus:ring-4 focus:ring-indigo-500/10 shadow-sm cursor-pointer appearance-none transition-all hover:bg-white/80">
+                        <optgroup label="Hình Lăng Trụ & Hộp">
+                            <option value="cube">Hình lập phương</option>
+                            <option value="prism-stand" selected>Lăng trụ đứng tam giác</option>
+                            <option value="prism-reg">Lăng trụ đều (Lục giác)</option>
+                            <option value="box-stand">Hình hộp đứng</option>
+                            <option value="box-rect">Hình hộp chữ nhật</option>
+                        </optgroup>
+                        <optgroup label="Hình Chóp & Chóp Cụt Đều">
+                            <option value="pyramid-tri">Hình chóp tam giác đều</option>
+                            <option value="pyramid-quad">Hình chóp tứ giác đều</option>
+                            <option value="frustum-tri">Hình chóp cụt tam giác đều</option>
+                            <option value="frustum-quad">Hình chóp cụt tứ giác đều</option>
+                        </optgroup>
+                    </select>
+                    <div class="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none opacity-40">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M19 9l-7 7-7-7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                    </div>
+                </div>
+            </div>
+
+            <div class="space-y-2">
+                <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Chế độ quan sát</label>
+                <div class="view-switcher-container">
+                    <div id="view-indicator" class="view-indicator"></div>
+                    <button id="view-3d" class="btn-view active-view" onclick="setCameraView('3d', 0)">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-width="2.5" d="M12 21l-8-4.5v-9L12 3l8 4.5v9l-8 4.5z M12 12l8-4.5 M12 12v9 M12 12L4 7.5"></path></svg>
+                        3D POV
+                    </button>
+                    <button id="view-top" class="btn-view" onclick="setCameraView('top', 1)">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-width="2.5" d="M4 8l8 4 8-4M4 16l8 4 8-4"></path></svg>
+                        MẶT ĐÁY
+                    </button>
+                    <button id="view-front" class="btn-view" onclick="setCameraView('front', 2)">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-width="2.5" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                        TRỰC DIỆN
+                    </button>
+                    <button id="view-side" class="btn-view" onclick="setCameraView('side', 3)">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-width="2.5" d="M9 5l7 7-7 7"></path></svg>
+                        BÊN HÔNG
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+                <div class="bg-indigo-600/95 p-3.5 rounded-[1.25rem] shadow-lg shadow-indigo-200 border border-indigo-400/20 text-white">
+                    <span class="text-[8px] font-black opacity-70 block mb-0.5 uppercase tracking-wider">D.Tích đáy</span>
+                    <b id="val-area" class="text-base font-black tracking-tight leading-none">--</b>
+                </div>
+                <div class="bg-slate-900 p-3.5 rounded-[1.25rem] shadow-lg border border-white/5 text-white">
+                    <span class="text-[8px] font-black opacity-50 block mb-0.5 uppercase tracking-wider">Thể tích</span>
+                    <b id="val-vol" class="text-base font-black tracking-tight leading-none text-emerald-400">--</b>
+                </div>
+            </div>
+
+            <div class="space-y-3.5">
+                <div class="bg-white/40 p-3.5 rounded-[1.25rem] border border-white/60 space-y-2">
+                    <div class="flex justify-between items-center text-[9px] font-black text-slate-500 uppercase px-1">
+                        <span id="label-height">Chiều cao ($h$)</span>
+                        <span id="h-val" class="text-indigo-600 bg-white px-2.5 py-0.5 rounded-full shadow-sm font-black text-[10px]">3.0</span>
+                    </div>
+                    <input type="range" id="height-slider" min="1" max="6" step="0.1" value="3" class="w-full">
+                </div>
+                
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button id="btn-labels" onclick="toggleLabels()" class="flex items-center justify-between px-3 py-2.5 bg-white border border-slate-200 rounded-[1rem] hover:border-indigo-300 transition-all shadow-sm">
+                        <span class="text-[8px] font-black text-slate-500 uppercase">Nhãn đỉnh</span>
+                        <div id="label-status" class="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]"></div>
+                    </button>
+                    <button id="btn-axis" onclick="toggleAxis()" class="flex items-center justify-between px-3 py-2.5 bg-white border border-slate-200 rounded-[1rem] hover:border-red-300 transition-all shadow-sm">
+                        <span class="text-[8px] font-black text-slate-500 uppercase">Nối tâm</span>
+                        <div id="axis-status" class="w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.5)]"></div>
+                    </button>
+                </div>
+
+                <div class="flex items-center justify-between px-3 py-2.5 bg-white border border-slate-200 rounded-[1rem] shadow-sm">
+                    <span class="text-[8px] font-black text-slate-500 uppercase">Tự xoay</span>
+                    <input type="checkbox" id="auto-rotate-cb" class="w-3.5 h-3.5 cursor-pointer accent-amber-500">
+                </div>
+            </div>
+        </div>
+
+        <!-- Các nhãn đỉnh -->
+        <div id="labels-container" class="absolute top-0 left-0 w-full h-full pointer-events-none"></div>
+
+        <!-- Sidebar bên phải: Chú thích và Lý thuyết - Được thu nhỏ kích thước (md:w-[250px] & p-4) -->
+        <div id="right-sidebar" class="sidebar-transition mt-auto md:mt-0 md:ml-auto pointer-events-auto w-full md:w-[250px] flex flex-col gap-3 overflow-y-auto max-h-[45vh] md:max-h-screen">
+            
+            <!-- Bộ điều khiển Chú thích: Thêm nút Ẩn/Hiện đồng bộ mượt mà -->
+            <div class="flex flex-col gap-1.5">
+                <button id="legend-toggle-btn" onclick="toggleLegend()" class="w-full py-3 bg-slate-800 text-white rounded-[1.25rem] font-bold text-[9px] uppercase tracking-widest flex items-center justify-center gap-2 hover:bg-slate-700 transition-all shadow-lg">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 4L9 7"></path></svg>
+                    <span id="legend-btn-text">Ẩn Chú thích</span>
+                </button>
+
+                <div id="legend-panel" class="active glass-panel p-4 rounded-[1.5rem] border border-white text-slate-700 shadow-xl">
+                    <h4 class="text-[9px] font-black text-slate-400 uppercase tracking-[0.15em] mb-3 text-center border-b border-slate-200/50 pb-1.5">Giải mã hình học</h4>
+                    <div class="space-y-2.5">
+                        <div class="flex items-center gap-3">
+                            <div class="w-6 h-1.5 bg-indigo-500 rounded-full shadow-sm"></div>
+                            <span class="text-[10px] font-extrabold text-slate-600 uppercase">Cạnh bên</span>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <div class="w-6 h-1.5 bg-emerald-500 rounded-full shadow-sm"></div>
+                            <span class="text-[10px] font-extrabold text-slate-600 uppercase" id="legend-base-label">Cạnh đáy</span>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <div class="w-3.5 h-3.5 border-l-2 border-b-2 border-amber-500 bg-amber-400/20"></div>
+                            <span class="text-[10px] font-extrabold text-amber-600 uppercase">Góc $\perp$</span>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <div class="w-6 h-0.5 border-t-2 border-dashed border-red-500"></div>
+                            <span class="text-[10px] font-extrabold text-red-500 uppercase tracking-tighter">Đường nối tâm / cao</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Nút và Bảng lý thuyết -->
+            <div class="flex flex-col gap-1.5">
+                <button id="theory-toggle-btn" onclick="toggleTheory()" class="w-full py-3 bg-slate-800 text-white rounded-[1.25rem] font-bold text-[9px] uppercase tracking-widest flex items-center justify-center gap-2 hover:bg-slate-700 transition-all shadow-lg">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+                    <span id="theory-btn-text">Ẩn Định nghĩa</span>
+                </button>
+
+                <div id="theory-panel" class="active glass-panel rounded-[1.5rem] p-4 border border-indigo-100 shadow-xl space-y-3 bg-white/95 overflow-y-auto">
+                    <h5 id="theory-header" class="text-[10px] font-[900] text-indigo-900 border-b border-indigo-100 pb-1.5 flex items-center gap-1.5 uppercase">
+                        <span class="w-3.5 h-3.5 bg-amber-400 rounded-full flex items-center justify-center text-[9px] text-white">⚡</span>
+                        LÝ THUYẾT
+                    </h5>
+                    
+                    <div id="theory-content" class="space-y-2.5">
+                        <!-- Content updated via JS -->
+                    </div>
+
+                    <!-- KHU VỰC CÔNG THỨC CHUNG: Động theo hình để trực quan đúng kiến thức lớp 11 -->
+                    <div class="bg-indigo-50 p-3.5 rounded-xl border border-indigo-100/50 space-y-1.5">
+                        <span class="text-[8px] font-black text-indigo-400 uppercase block tracking-wider">Hệ thống công thức</span>
+                        <div id="formula-dynamic-box" class="text-left font-extrabold text-indigo-700 text-[12px] py-0.5 space-y-1.5">
+                            <!-- Động điền công thức qua JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <div id="canvas-container"></div>
+
+    <script>
+        let scene, camera, renderer, currentGroup;
+        let isDragging = false, prevMouse = { x: 0, y: 0 };
+        let currentShapeType = 'prism-stand'; 
+        let currentZoom = 14, targetZoom = 14;
+        let showLabels = true, showAxis = true;
+        let showUIPanels = true;
+        
+        let cameraSpherical = new THREE.Spherical(14, Math.PI/3, Math.PI/4);
+        let targetSpherical = new THREE.Spherical(14, Math.PI/3, Math.PI/4);
+        let isLerping = false;
+        const LERP_SPEED = 0.08; 
+
+        const labelsContainer = document.getElementById('labels-container');
+        const vertexNames = ["A", "B", "C", "D", "E", "F", "G", "H"];
+
+        // Dữ liệu lý thuyết & Công thức cập nhật động theo SGK Hình Học lớp 11 Chân Trời/Kết Nối Tri Thức
+        const shapeTheoryData = {
+            'cube': {
+                title: "Hình lập phương",
+                items: [
+                    { title: "<b>Định nghĩa</b>", desc: "Là hình hộp chữ nhật có tất cả các cạnh bằng nhau." },
+                    { title: "<b>Đặc điểm</b>", desc: "Có 6 mặt đều là hình vuông bằng nhau. Tất cả 12 cạnh đều bằng nhau." }
+                ],
+                formulas: `
+                    <div class="flex justify-between items-center border-b border-indigo-100/40 pb-1">
+                        <span class="text-[9px] text-indigo-600 uppercase font-bold tracking-tight">Thể tích:</span>
+                        <span class="text-[13px] font-black text-indigo-850">$V = a^3$</span>
+                    </div>
+                    <div class="flex justify-between items-center border-b border-indigo-100/40 pb-1">
+                        <span class="text-[9px] text-amber-600 uppercase font-bold tracking-tight">D.Tích XQ:</span>
+                        <span class="text-[13px] font-black text-amber-700">$S_{xq} = 4a^2$</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-[9px] text-pink-600 uppercase font-bold tracking-tight">D.Tích TP:</span>
+                        <span class="text-[13px] font-black text-pink-700">$S_{tp} = 6a^2$</span>
+                    </div>
+                `
+            },
+            'prism-stand': {
+                title: "Lăng trụ đứng tam giác",
+                items: [
+                    { title: "<b>Định nghĩa</b>", desc: "Là hình lăng trụ đứng có hai đáy là tam giác." },
+                    { title: "<b>Đặc điểm</b>", desc: "Các cạnh bên vuông góc với mặt đáy. Các mặt bên là hình chữ nhật." }
+                ],
+                formulas: `
+                    <div class="flex justify-between items-center border-b border-indigo-100/40 pb-1">
+                        <span class="text-[9px] text-indigo-600 uppercase font-bold tracking-tight">Thể tích:</span>
+                        <span class="text-[13px] font-black text-indigo-850">$V = S_{đáy} \\cdot h$</span>
+                    </div>
+                    <div class="flex justify-between items-center border-b border-indigo-100/40 pb-1">
+                        <span class="text-[9px] text-amber-600 uppercase font-bold tracking-tight">D.Tích XQ:</span>
+                        <span class="text-[13px] font-black text-amber-700">$S_{xq} = C_{đáy} \\cdot h$</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-[9px] text-pink-600 uppercase font-bold tracking-tight">D.Tích TP:</span>
+                        <span class="text-[13px] font-black text-pink-700">$S_{tp} = S_{xq} + 2S_{đáy}$</span>
+                    </div>
+                `
+            },
+            'prism-reg': {
+                title: "Lăng trụ đều (Lục giác)",
+                items: [
+                    { title: "<b>Định nghĩa</b>", desc: "Là hình lăng trụ đứng có hai đáy là đa giác đều." },
+                    { title: "<b>Đặc điểm</b>", desc: "Đáy là lục giác đều. Các cạnh bên vuông góc với đáy và bằng nhau." }
+                ],
+                formulas: `
+                    <div class="flex justify-between items-center border-b border-indigo-100/40 pb-1">
+                        <span class="text-[9px] text-indigo-600 uppercase font-bold tracking-tight">Thể tích:</span>
+                        <span class="text-[13px] font-black text-indigo-850">$V = S_{đáy} \\cdot h$</span>
+                    </div>
+                    <div class="flex justify-between items-center border-b border-indigo-100/40 pb-1">
+                        <span class="text-[9px] text-amber-600 uppercase font-bold tracking-tight">D.Tích XQ:</span>
+                        <span class="text-[13px] font-black text-amber-700">$S_{xq} = C_{đáy} \\cdot h$</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-[9px] text-pink-600 uppercase font-bold tracking-tight">D.Tích TP:</span>
+                        <span class="text-[13px] font-black text-pink-700">$S_{tp} = S_{xq} + 2S_{đáy}$</span>
+                    </div>
+                `
+            },
+            'box-stand': {
+                title: "Hình hộp đứng",
+                items: [
+                    { title: "<b>Định nghĩa</b>", desc: "Là hình lăng trụ đứng có mặt đáy là hình bình hành." },
+                    { title: "<b>Đặc điểm</b>", desc: "Các cạnh bên vuông góc với mặt đáy. Các mặt bên là hình chữ nhật." }
+                ],
+                formulas: `
+                    <div class="flex justify-between items-center border-b border-indigo-100/40 pb-1">
+                        <span class="text-[9px] text-indigo-600 uppercase font-bold tracking-tight">Thể tích:</span>
+                        <span class="text-[13px] font-black text-indigo-850">$V = S_{đáy} \\cdot h$</span>
+                    </div>
+                    <div class="flex justify-between items-center border-b border-indigo-100/40 pb-1">
+                        <span class="text-[9px] text-amber-600 uppercase font-bold tracking-tight">D.Tích XQ:</span>
+                        <span class="text-[13px] font-black text-amber-700">$S_{xq} = C_{đáy} \\cdot h$</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-[9px] text-pink-600 uppercase font-bold tracking-tight">D.Tích TP:</span>
+                        <span class="text-[13px] font-black text-pink-700">$S_{tp} = S_{xq} + 2S_{đáy}$</span>
+                    </div>
+                `
+            },
+            'box-rect': {
+                title: "Hình hộp chữ nhật",
+                items: [
+                    { title: "<b>Định nghĩa</b>", desc: "Là hình hộp đứng có mặt đáy là hình chữ nhật." },
+                    { title: "<b>Đặc điểm</b>", desc: "Có 6 mặt đều là hình chữ nhật. Có 3 kích thước đặc trưng: $a, b, h$." }
+                ],
+                formulas: `
+                    <div class="flex justify-between items-center border-b border-indigo-100/40 pb-1">
+                        <span class="text-[9px] text-indigo-600 uppercase font-bold tracking-tight">Thể tích:</span>
+                        <span class="text-[13px] font-black text-indigo-850">$V = a \\cdot b \\cdot h$</span>
+                    </div>
+                    <div class="flex justify-between items-center border-b border-indigo-100/40 pb-1">
+                        <span class="text-[9px] text-amber-600 uppercase font-bold tracking-tight">D.Tích XQ:</span>
+                        <span class="text-[13px] font-black text-amber-700">$S_{xq} = 2h(a + b)$</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-[9px] text-pink-600 uppercase font-bold tracking-tight">D.Tích TP:</span>
+                        <span class="text-[13px] font-black text-pink-700">$S_{tp} = S_{xq} + 2ab$</span>
+                    </div>
+                `
+            },
+            'pyramid-tri': {
+                title: "Chóp tam giác đều",
+                items: [
+                    { title: "<b>Định nghĩa</b>", desc: "Hình chóp đều là hình chóp có đáy là đa giác đều và các cạnh bên bằng nhau." },
+                    { title: "<b>Đặc điểm</b>", desc: "Đáy là tam giác đều. Đỉnh chóp $S$ chiếu vuông góc xuống trùng khít với trọng tâm đáy $O$." }
+                ],
+                formulas: `
+                    <div class="flex justify-between items-center border-b border-indigo-100/40 pb-1">
+                        <span class="text-[9px] text-indigo-600 uppercase font-bold tracking-tight">Thể tích:</span>
+                        <span class="text-[13px] font-black text-indigo-850">$V = \\frac{1}{3} S_{đáy} \\cdot h$</span>
+                    </div>
+                    <div class="flex justify-between items-center border-b border-indigo-100/40 pb-1">
+                        <span class="text-[9px] text-amber-600 uppercase font-bold tracking-tight">D.Tích XQ:</span>
+                        <span class="text-[13px] font-black text-amber-700">$S_{xq} = p \\cdot d$</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-[9px] text-pink-600 uppercase font-bold tracking-tight">D.Tích TP:</span>
+                        <span class="text-[13px] font-black text-pink-700">$S_{tp} = S_{xq} + S_{đáy}$</span>
+                    </div>
+                `
+            },
+            'pyramid-quad': {
+                title: "Chóp tứ giác đều",
+                items: [
+                    { title: "<b>Định nghĩa</b>", desc: "Hình chóp đều là hình chóp có đáy là đa giác đều và các cạnh bên bằng nhau." },
+                    { title: "<b>Đặc điểm</b>", desc: "Đáy là hình vuông. Đỉnh chóp $S$ chiếu vuông góc xuống trùng khít với tâm đáy hình vuông $O$." }
+                ],
+                formulas: `
+                    <div class="flex justify-between items-center border-b border-indigo-100/40 pb-1">
+                        <span class="text-[9px] text-indigo-600 uppercase font-bold tracking-tight">Thể tích:</span>
+                        <span class="text-[13px] font-black text-indigo-850">$V = \\frac{1}{3} S_{đáy} \\cdot h$</span>
+                    </div>
+                    <div class="flex justify-between items-center border-b border-indigo-100/40 pb-1">
+                        <span class="text-[9px] text-amber-600 uppercase font-bold tracking-tight">D.Tích XQ:</span>
+                        <span class="text-[13px] font-black text-amber-700">$S_{xq} = p \\cdot d$</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-[9px] text-pink-600 uppercase font-bold tracking-tight">D.Tích TP:</span>
+                        <span class="text-[13px] font-black text-pink-700">$S_{tp} = S_{xq} + S_{đáy}$</span>
+                    </div>
+                `
+            },
+            'frustum-tri': {
+                title: "Chóp cụt tam giác đều",
+                items: [
+                    { title: "<b>Định nghĩa</b>", desc: "Phần của hình chóp đều nằm giữa đáy và một mặt phẳng song song với đáy cắt các cạnh bên của hình chóp đều được gọi là hình chóp cụt đều." },
+                    { title: "<b>Đặc điểm</b>", desc: "2 đáy là hai tam giác đều đồng dạng và song song. Các mặt bên là hình thang cân." }
+                ],
+                formulas: `
+                    <div class="flex justify-between items-center border-b border-indigo-100/40 pb-1">
+                        <span class="text-[9px] text-indigo-600 uppercase font-bold tracking-tight">Thể tích:</span>
+                        <span class="text-[11px] font-black text-indigo-850">$V = \\frac{h}{3}(S_1 + S_2 + \\sqrt{S_1S_2})$</span>
+                    </div>
+                    <div class="flex justify-between items-center border-b border-indigo-100/40 pb-1">
+                        <span class="text-[9px] text-amber-600 uppercase font-bold tracking-tight">D.Tích XQ:</span>
+                        <span class="text-[13px] font-black text-amber-700">$S_{xq} = (p_1 + p_2) \\cdot d$</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-[9px] text-pink-600 uppercase font-bold tracking-tight">D.Tích TP:</span>
+                        <span class="text-[13px] font-black text-pink-700">$S_{tp} = S_{xq} + S_1 + S_2$</span>
+                    </div>
+                `
+            },
+            'frustum-quad': {
+                title: "Chóp cụt tứ giác đều",
+                items: [
+                    { title: "<b>Định nghĩa</b>", desc: "Phần của hình chóp đều nằm giữa đáy và một mặt phẳng song song với đáy cắt các cạnh bên của hình chóp đều được gọi là hình chóp cụt đều." },
+                    { title: "<b>Đặc điểm</b>", desc: "2 đáy là hai hình vuông đồng dạng và song song. Các mặt bên là hình thang cân." }
+                ],
+                formulas: `
+                    <div class="flex justify-between items-center border-b border-indigo-100/40 pb-1">
+                        <span class="text-[9px] text-indigo-600 uppercase font-bold tracking-tight">Thể tích:</span>
+                        <span class="text-[11px] font-black text-indigo-850">$V = \\frac{h}{3}(S_1 + S_2 + \\sqrt{S_1S_2})$</span>
+                    </div>
+                    <div class="flex justify-between items-center border-b border-indigo-100/40 pb-1">
+                        <span class="text-[9px] text-amber-600 uppercase font-bold tracking-tight">D.Tích XQ:</span>
+                        <span class="text-[13px] font-black text-amber-700">$S_{xq} = (p_1 + p_2) \\cdot d$</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-[9px] text-pink-600 uppercase font-bold tracking-tight">D.Tích TP:</span>
+                        <span class="text-[13px] font-black text-pink-700">$S_{tp} = S_{xq} + S_1 + S_2$</span>
+                    </div>
+                `
+            }
+        };
+
+        function init() {
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 1000);
+            
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+            scene.add(new THREE.AmbientLight(0xffffff, 0.9));
+            const sun = new THREE.DirectionalLight(0xffffff, 0.5);
+            sun.position.set(10, 20, 10);
+            scene.add(sun);
+
+            const grid = new THREE.GridHelper(60, 60, 0x334155, 0x1e293b);
+            grid.position.y = -4;
+            scene.add(grid);
+
+            // Desktop Mouse Events
+            window.addEventListener('mousedown', (e) => { 
+                if (e.target.tagName === 'CANVAS' || e.target.id === 'canvas-container' || e.target === document.body) {
+                    isDragging = true; 
+                    isLerping = false; 
+                    prevMouse = { x: e.clientX, y: e.clientY }; 
+                }
+            });
+            window.addEventListener('mouseup', () => isDragging = false);
+            window.addEventListener('mousemove', onMouseMove);
+            window.addEventListener('wheel', (e) => {
+                targetZoom = Math.max(5, Math.min(35, targetZoom + e.deltaY * 0.015));
+            });
+
+            // Touch Screen Mobile Events
+            window.addEventListener('touchstart', (e) => {
+                if (e.target.tagName === 'CANVAS' || e.target.id === 'canvas-container' || e.target === document.body) {
+                    isDragging = true;
+                    isLerping = false;
+                    prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                }
+            }, { passive: true });
+            window.addEventListener('touchend', () => isDragging = false);
+            window.addEventListener('touchmove', (e) => {
+                if (isDragging && e.touches.length > 0) {
+                    const touch = e.touches[0];
+                    cameraSpherical.theta -= (touch.clientX - prevMouse.x) * 0.008;
+                    cameraSpherical.phi = Math.max(0.1, Math.min(Math.PI - 0.1, cameraSpherical.phi - (touch.clientY - prevMouse.y) * 0.008));
+                    targetSpherical.copy(cameraSpherical);
+                    prevMouse = { x: touch.clientX, y: touch.clientY };
+                }
+            }, { passive: true });
+
+            // Window Resizing Handlers
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            document.getElementById('height-slider').oninput = (e) => {
+                document.getElementById('h-val').innerText = parseFloat(e.target.value).toFixed(1);
+                updateShape();
+            };
+
+            updateShape();
+            animate();
+        }
+
+        function createPrismBase(sides, radius) {
+            const points = [];
+            for (let i = 0; i < sides; i++) {
+                const angle = (i / sides) * Math.PI * 2 - Math.PI / 2;
+                points.push(new THREE.Vector2(Math.cos(angle) * radius, Math.sin(angle) * radius));
+            }
+            return points;
+        }
+
+        // Tạo dấu góc vuông hướng chuẩn sư phạm hình học không gian
+        function createRightAngleMark(pos, toCenter, size = 0.25) {
+            const mark = new THREE.Group();
+            const color = 0xf59e0b; 
+            const mat = new THREE.LineBasicMaterial({ color: color, linewidth: 2.5 });
+            const dir = toCenter.clone().normalize().multiplyScalar(size);
+            
+            const p1 = new THREE.Vector3(dir.x, 0, dir.z);
+            const p2 = new THREE.Vector3(dir.x, size, dir.z);
+            const p3 = new THREE.Vector3(0, size, 0);
+
+            const geometry = new THREE.BufferGeometry().setFromPoints([p1, p2, p3]);
+            const line = new THREE.Line(geometry, mat);
+
+            const planeGeom = new THREE.PlaneGeometry(size, size);
+            const planeMat = new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.2, side: THREE.DoubleSide });
+            const plane = new THREE.Mesh(planeGeom, planeMat);
+            plane.position.set(dir.x/2, size/2, dir.z/2);
+            plane.lookAt(pos.x + dir.z, pos.y + size/2, pos.z - dir.x);
+
+            mark.add(line, plane);
+            mark.position.copy(pos);
+            return mark;
+        }
+
+        function toggleTheory() {
+            const panel = document.getElementById('theory-panel');
+            const btnText = document.getElementById('theory-btn-text');
+            const isActive = panel.classList.toggle('active');
+            btnText.innerText = isActive ? "Ẩn Định nghĩa" : "Hiện Định nghĩa";
+        }
+
+        function toggleLegend() {
+            const panel = document.getElementById('legend-panel');
+            const btnText = document.getElementById('legend-btn-text');
+            const isActive = panel.classList.toggle('active');
+            btnText.innerText = isActive ? "Ẩn Chú thích" : "Hiện Chú thích";
+        }
+
+        function toggleSidebarLayout() {
+            const leftSide = document.getElementById('left-sidebar');
+            const rightSide = document.getElementById('right-sidebar');
+            const toggleShow = document.getElementById('toggle-icon-show');
+            const toggleHide = document.getElementById('toggle-icon-hide');
+            
+            showUIPanels = !showUIPanels;
+            if (showUIPanels) {
+                leftSide.style.transform = "translateX(0)";
+                rightSide.style.transform = "translateX(0)";
+                toggleShow.classList.add('hidden');
+                toggleHide.classList.remove('hidden');
+            } else {
+                leftSide.style.transform = "translateX(-120%)";
+                rightSide.style.transform = "translateX(120%)";
+                toggleShow.classList.remove('hidden');
+                toggleHide.classList.add('hidden');
+            }
+        }
+
+        function updateTheoryDisplay(shape) {
+            const data = shapeTheoryData[shape];
+            if (!data) return;
+
+            const header = document.getElementById('theory-header');
+            const content = document.getElementById('theory-content');
+            const fBox = document.getElementById('formula-dynamic-box');
+
+            header.innerHTML = `<span class="w-4 h-4 bg-amber-400 rounded-full flex items-center justify-center text-[10px] text-white">⚡</span> ${data.title}`;
+            
+            let html = "";
+            data.items.forEach(item => {
+                html += `
+                    <div class="def-item">
+                        <span class="def-title">${item.title}</span>
+                        <p class="def-desc">${item.desc}</p>
+                    </div>
+                `;
+            });
+            content.innerHTML = html;
+            fBox.innerHTML = data.formulas;
+
+            // Đổi nhãn giải mã hình học ở Legend góc phải nếu là chóp cụt
+            const legendLabel = document.getElementById('legend-base-label');
+            if (shape.startsWith('frustum')) {
+                legendLabel.innerText = "Cạnh 2 đáy";
+            } else {
+                legendLabel.innerText = "Cạnh đáy";
+            }
+
+            if (window.MathJax && window.MathJax.typeset) {
+                window.MathJax.typeset();
+            }
+        }
+
+        function updateShape() {
+            if (currentGroup) scene.remove(currentGroup);
+            currentGroup = new THREE.Group();
+
+            const h = parseFloat(document.getElementById('height-slider').value);
+            let geometry;
+            let basePoints = [];       // Các đỉnh đáy dưới (Vector2)
+            let topPoints = [];        // Các đỉnh đáy trên (Vector2) - dùng cho chóp cụt
+            let sBase = 0;             // Diện tích đáy (hoặc đáy lớn cho chóp cụt)
+            let sBaseSmall = 0;        // Diện tích đáy nhỏ (cho chóp cụt)
+            let isPyramid = false;     // Có phải hình chóp không
+            let isFrustum = false;     // Có phải hình chóp cụt không
+
+            switch(currentShapeType) {
+                case 'cube':
+                    geometry = new THREE.BoxGeometry(h, h, h);
+                    basePoints = [
+                        new THREE.Vector2(-h/2, -h/2), new THREE.Vector2(h/2, -h/2),
+                        new THREE.Vector2(h/2, h/2), new THREE.Vector2(-h/2, h/2)
+                    ];
+                    sBase = h * h;
+                    break;
+                case 'box-rect':
+                    geometry = new THREE.BoxGeometry(3, h, 2);
+                    basePoints = [
+                        new THREE.Vector2(-1.5, -1), new THREE.Vector2(1.5, -1),
+                        new THREE.Vector2(1.5, 1), new THREE.Vector2(-1.5, 1)
+                    ];
+                    sBase = 3 * 2;
+                    break;
+                case 'prism-reg': {
+                    const radius = 1.6;
+                    basePoints = createPrismBase(6, radius);
+                    const shape = new THREE.Shape(basePoints);
+                    geometry = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false });
+                    geometry.rotateX(Math.PI / 2);
+                    sBase = (3 * Math.sqrt(3) / 2) * Math.pow(radius, 2);
+                    break;
+                }
+                case 'prism-stand': {
+                    const side = 2.4;
+                    const h_tri = (Math.sqrt(3) / 2) * side;
+                    basePoints = [
+                        new THREE.Vector2(0, h_tri * 2/3),
+                        new THREE.Vector2(-side/2, -h_tri/3),
+                        new THREE.Vector2(side/2, -h_tri/3)
+                    ];
+                    const shape = new THREE.Shape(basePoints);
+                    geometry = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false });
+                    geometry.rotateX(Math.PI / 2);
+                    sBase = (side * h_tri) / 2; 
+                    break;
+                }
+                case 'box-stand': {
+                    basePoints = [new THREE.Vector2(-1.2, -1), new THREE.Vector2(1.3, -1), new THREE.Vector2(2, 0.8), new THREE.Vector2(-0.5, 0.8)];
+                    const shape = new THREE.Shape(basePoints);
+                    geometry = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false });
+                    geometry.rotateX(Math.PI / 2);
+                    sBase = 3.6;
+                    break;
+                }
+                // --- PHÂN HỆ HÌNH CHÓP ĐỀU (PYRAMID) ---
+                case 'pyramid-tri': {
+                    isPyramid = true;
+                    const side = 3.0;
+                    const h_tri = (Math.sqrt(3) / 2) * side;
+                    basePoints = [
+                        new THREE.Vector2(0, h_tri * 2/3),
+                        new THREE.Vector2(-side/2, -h_tri/3),
+                        new THREE.Vector2(side/2, -h_tri/3)
+                    ];
+                    sBase = (side * h_tri) / 2;
+
+                    // Tạo Mesh thủ công để tránh lệch mặt phẳng và tính toán chính xác đỉnh chóp
+                    const geom = new THREE.BufferGeometry();
+                    const vertices = [];
+                    // Đỉnh S: (0, h/2, 0)
+                    const apex = new THREE.Vector3(0, h/2, 0);
+                    // Các đỉnh đáy dưới nằm trên mặt phẳng y = -h/2
+                    const b0 = new THREE.Vector3(basePoints[0].x, -h/2, basePoints[0].y);
+                    const b1 = new THREE.Vector3(basePoints[1].x, -h/2, basePoints[1].y);
+                    const b2 = new THREE.Vector3(basePoints[2].x, -h/2, basePoints[2].y);
+
+                    // Mặt đáy (b0, b2, b1) - Đảo chiều để mặt hướng ra ngoài
+                    vertices.push(b0.x, b0.y, b0.z); vertices.push(b2.x, b2.y, b2.z); vertices.push(b1.x, b1.y, b1.z);
+                    // Mặt bên S-b0-b1
+                    vertices.push(apex.x, apex.y, apex.z); vertices.push(b0.x, b0.y, b0.z); vertices.push(b1.x, b1.y, b1.z);
+                    // Mặt bên S-b1-b2
+                    vertices.push(apex.x, apex.y, apex.z); vertices.push(b1.x, b1.y, b1.z); vertices.push(b2.x, b2.y, b2.z);
+                    // Mặt bên S-b2-b0
+                    vertices.push(apex.x, apex.y, apex.z); vertices.push(b2.x, b2.y, b2.z); vertices.push(b0.x, b0.y, b0.z);
+
+                    geom.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+                    geom.computeVertexNormals();
+                    geometry = geom;
+                    break;
+                }
+                case 'pyramid-quad': {
+                    isPyramid = true;
+                    const side = 2.8;
+                    basePoints = [
+                        new THREE.Vector2(-side/2, -side/2),
+                        new THREE.Vector2(side/2, -side/2),
+                        new THREE.Vector2(side/2, side/2),
+                        new THREE.Vector2(-side/2, side/2)
+                    ];
+                    sBase = side * side;
+
+                    const geom = new THREE.BufferGeometry();
+                    const vertices = [];
+                    const apex = new THREE.Vector3(0, h/2, 0);
+                    const b0 = new THREE.Vector3(basePoints[0].x, -h/2, basePoints[0].y);
+                    const b1 = new THREE.Vector3(basePoints[1].x, -h/2, basePoints[1].y);
+                    const b2 = new THREE.Vector3(basePoints[2].x, -h/2, basePoints[2].y);
+                    const b3 = new THREE.Vector3(basePoints[3].x, -h/2, basePoints[3].y);
+
+                    // Đáy (vẽ 2 tam giác b0-b3-b1 và b1-b3-b2)
+                    vertices.push(b0.x, b0.y, b0.z); vertices.push(b3.x, b3.y, b3.z); vertices.push(b1.x, b1.y, b1.z);
+                    vertices.push(b1.x, b1.y, b1.z); vertices.push(b3.x, b3.y, b3.z); vertices.push(b2.x, b2.y, b2.z);
+
+                    // Các mặt bên
+                    vertices.push(apex.x, apex.y, apex.z); vertices.push(b0.x, b0.y, b0.z); vertices.push(b1.x, b1.y, b1.z);
+                    vertices.push(apex.x, apex.y, apex.z); vertices.push(b1.x, b1.y, b1.z); vertices.push(b2.x, b2.y, b2.z);
+                    vertices.push(apex.x, apex.y, apex.z); vertices.push(b2.x, b2.y, b2.z); vertices.push(b3.x, b3.y, b3.z);
+                    vertices.push(apex.x, apex.y, apex.z); vertices.push(b3.x, b3.y, b3.z); vertices.push(b0.x, b0.y, b0.z);
+
+                    geom.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+                    geom.computeVertexNormals();
+                    geometry = geom;
+                    break;
+                }
+                // --- PHÂN HỆ HÌNH CHÓP CỤT ĐỀU (FRUSTUM) ---
+                case 'frustum-tri': {
+                    isFrustum = true;
+                    const rLarge = 1.8;
+                    const rSmall = 0.8;
+                    const h_tri_large = (Math.sqrt(3) / 2) * (rLarge * Math.sqrt(3));
+                    const h_tri_small = (Math.sqrt(3) / 2) * (rSmall * Math.sqrt(3));
+
+                    basePoints = [
+                        new THREE.Vector2(0, h_tri_large * 2/3),
+                        new THREE.Vector2(-rLarge * 1.5 / 2, -h_tri_large / 3),
+                        new THREE.Vector2(rLarge * 1.5 / 2, -h_tri_large / 3)
+                    ];
+                    topPoints = [
+                        new THREE.Vector2(0, h_tri_small * 2/3),
+                        new THREE.Vector2(-rSmall * 1.5 / 2, -h_tri_small / 3),
+                        new THREE.Vector2(rSmall * 1.5 / 2, -h_tri_small / 3)
+                    ];
+
+                    sBase = (rLarge * 1.5 * h_tri_large) / 2;
+                    sBaseSmall = (rSmall * 1.5 * h_tri_small) / 2;
+
+                    const geom = new THREE.BufferGeometry();
+                    const vertices = [];
+                    // Đáy lớn ở y = -h/2, Đáy bé ở y = h/2 (Đảm bảo song song tuyệt đối)
+                    const b0 = new THREE.Vector3(basePoints[0].x, -h/2, basePoints[0].y);
+                    const b1 = new THREE.Vector3(basePoints[1].x, -h/2, basePoints[1].y);
+                    const b2 = new THREE.Vector3(basePoints[2].x, -h/2, basePoints[2].y);
+
+                    const t0 = new THREE.Vector3(topPoints[0].x, h/2, topPoints[0].y);
+                    const t1 = new THREE.Vector3(topPoints[1].x, h/2, topPoints[1].y);
+                    const t2 = new THREE.Vector3(topPoints[2].x, h/2, topPoints[2].y);
+
+                    // Mặt đáy lớn
+                    vertices.push(b0.x, b0.y, b0.z); vertices.push(b2.x, b2.y, b2.z); vertices.push(b1.x, b1.y, b1.z);
+                    // Mặt đáy nhỏ
+                    vertices.push(t0.x, t0.y, t0.z); vertices.push(t1.x, t1.y, t1.z); vertices.push(t2.x, t2.y, t2.z);
+
+                    // Mặt bên: Hình thang b0-b1-t1-t0
+                    vertices.push(b0.x, b0.y, b0.z); vertices.push(b1.x, b1.y, b1.z); vertices.push(t1.x, t1.y, t1.z);
+                    vertices.push(b0.x, b0.y, b0.z); vertices.push(t1.x, t1.y, t1.z); vertices.push(t0.x, t0.y, t0.z);
+
+                    // Mặt bên: Hình thang b1-b2-t2-t1
+                    vertices.push(b1.x, b1.y, b1.z); vertices.push(b2.x, b2.y, b2.z); vertices.push(t2.x, t2.y, t2.z);
+                    vertices.push(b1.x, b1.y, b1.z); vertices.push(t2.x, t2.y, t2.z); vertices.push(t1.x, t1.y, t1.z);
+
+                    // Mặt bên: Hình thang b2-b0-t0-t2
+                    vertices.push(b2.x, b2.y, b2.z); vertices.push(b0.x, b0.y, b0.z); vertices.push(t0.x, t0.y, t0.z);
+                    vertices.push(b2.x, b2.y, b2.z); vertices.push(t0.x, t0.y, t0.z); vertices.push(t2.x, t2.y, t2.z);
+
+                    geom.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+                    geom.computeVertexNormals();
+                    geometry = geom;
+                    break;
+                }
+                case 'frustum-quad': {
+                    isFrustum = true;
+                    const rLarge = 1.5;
+                    const rSmall = 0.7;
+
+                    basePoints = [
+                        new THREE.Vector2(-rLarge, -rLarge),
+                        new THREE.Vector2(rLarge, -rLarge),
+                        new THREE.Vector2(rLarge, rLarge),
+                        new THREE.Vector2(-rLarge, rLarge)
+                    ];
+                    topPoints = [
+                        new THREE.Vector2(-rSmall, -rSmall),
+                        new THREE.Vector2(rSmall, -rSmall),
+                        new THREE.Vector2(rSmall, rSmall),
+                        new THREE.Vector2(-rSmall, rSmall)
+                    ];
+
+                    sBase = (rLarge * 2) * (rLarge * 2);
+                    sBaseSmall = (rSmall * 2) * (rSmall * 2);
+
+                    const geom = new THREE.BufferGeometry();
+                    const vertices = [];
+                    const b0 = new THREE.Vector3(basePoints[0].x, -h/2, basePoints[0].y);
+                    const b1 = new THREE.Vector3(basePoints[1].x, -h/2, basePoints[1].y);
+                    const b2 = new THREE.Vector3(basePoints[2].x, -h/2, basePoints[2].y);
+                    const b3 = new THREE.Vector3(basePoints[3].x, -h/2, basePoints[3].y);
+
+                    const t0 = new THREE.Vector3(topPoints[0].x, h/2, topPoints[0].y);
+                    const t1 = new THREE.Vector3(topPoints[1].x, h/2, topPoints[1].y);
+                    const t2 = new THREE.Vector3(topPoints[2].x, h/2, topPoints[2].y);
+                    const t3 = new THREE.Vector3(topPoints[3].x, h/2, topPoints[3].y);
+
+                    // Đáy lớn
+                    vertices.push(b0.x, b0.y, b0.z); vertices.push(b3.x, b3.y, b3.z); vertices.push(b1.x, b1.y, b1.z);
+                    vertices.push(b1.x, b1.y, b1.z); vertices.push(b3.x, b3.y, b3.z); vertices.push(b2.x, b2.y, b2.z);
+
+                    // Đáy nhỏ
+                    vertices.push(t0.x, t0.y, t0.z); vertices.push(t1.x, t1.y, t1.z); vertices.push(t3.x, t3.y, t3.z);
+                    vertices.push(t1.x, t1.y, t1.z); vertices.push(t2.x, t2.y, t2.z); vertices.push(t3.x, t3.y, t3.z);
+
+                    // Mặt bên 0
+                    vertices.push(b0.x, b0.y, b0.z); vertices.push(b1.x, b1.y, b1.z); vertices.push(t1.x, t1.y, t1.z);
+                    vertices.push(b0.x, b0.y, b0.z); vertices.push(t1.x, t1.y, t1.z); vertices.push(t0.x, t0.y, t0.z);
+
+                    // Mặt bên 1
+                    vertices.push(b1.x, b1.y, b1.z); vertices.push(b2.x, b2.y, b2.z); vertices.push(t2.x, t2.y, t2.z);
+                    vertices.push(b1.x, b1.y, b1.z); vertices.push(t2.x, t2.y, t2.z); vertices.push(t1.x, t1.y, t1.z);
+
+                    // Mặt bên 2
+                    vertices.push(b2.x, b2.y, b2.z); vertices.push(b3.x, b3.y, b3.z); vertices.push(t3.x, t3.y, t3.z);
+                    vertices.push(b2.x, b2.y, b2.z); vertices.push(t3.x, t3.y, t3.z); vertices.push(t2.x, t2.y, t2.z);
+
+                    // Mặt bên 3
+                    vertices.push(b3.x, b3.y, b3.z); vertices.push(b0.x, b0.y, b0.z); vertices.push(t0.x, t0.y, t0.z);
+                    vertices.push(b3.x, b3.y, b3.z); vertices.push(t0.x, t0.y, t0.z); vertices.push(t3.x, t3.y, t3.z);
+
+                    geom.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+                    geom.computeVertexNormals();
+                    geometry = geom;
+                    break;
+                }
+            }
+
+            // Tự động căn giữa hình khối
+            geometry.computeBoundingBox();
+            const center = new THREE.Vector3();
+            geometry.boundingBox.getCenter(center);
+            
+            // SỬA LỖI LỆCH MẶT PHẲNG / LỆCH TRỤC:
+            // Chỉ dịch chuyển theo trục Y để đưa trọng tâm chiều cao về 0, giữ nguyên X và Z ở gốc tọa độ (0,0)
+            // Việc này triệt tiêu hoàn toàn độ lệch trục đối với các hình đa giác không đối xứng hoàn toàn trên XZ (như tam giác đều)
+            geometry.translate(0, -center.y, 0);
+            center.x = 0;
+            center.z = 0;
+
+            // Mesh bán trong suốt
+            const mesh = new THREE.Mesh(geometry, new THREE.MeshPhongMaterial({ color: 0x6366f1, transparent: true, opacity: 0.22, side: THREE.DoubleSide }));
+            currentGroup.add(mesh);
+
+            const baseMat = new THREE.LineBasicMaterial({ color: 0x10b981, linewidth: 2 });
+            const sideMat = new THREE.LineBasicMaterial({ color: 0x4f46e5, linewidth: 3 });
+
+            if (isPyramid) {
+                // --- VẼ KHUNG ĐƯỜNG THẲNG CHO HÌNH CHÓP ---
+                const apexPos = new THREE.Vector3(0, h/2, 0);
+
+                basePoints.forEach((p, i) => {
+                    const nextP = basePoints[(i + 1) % basePoints.length];
+                    const pX = p.x - center.x;
+                    const pZ = p.y - center.z;
+                    const nX = nextP.x - center.x;
+                    const nZ = nextP.y - center.z;
+
+                    // Vẽ cạnh đáy
+                    const bottomEdge = new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+                        new THREE.Vector3(pX, -h/2, pZ), new THREE.Vector3(nX, -h/2, nZ)
+                    ]), baseMat);
+                    currentGroup.add(bottomEdge);
+
+                    // Vẽ cạnh bên từ đỉnh S xuống đáy
+                    const sideEdge = new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+                        apexPos, new THREE.Vector3(pX, -h/2, pZ)
+                    ]), sideMat);
+                    currentGroup.add(sideEdge);
+
+                    // Ký hiệu góc vuông từ chân đường cao O đến các đỉnh đáy
+                    const bHelper = new THREE.Object3D(); 
+                    bHelper.position.set(pX, -h/2, pZ); 
+                    bHelper.userData = { label: vertexNames[i % vertexNames.length] };
+                    currentGroup.add(bHelper);
+                });
+
+                // Dựng đỉnh S
+                const sHelper = new THREE.Object3D();
+                sHelper.position.copy(apexPos);
+                sHelper.userData = { label: "S" };
+                currentGroup.add(sHelper);
+
+                if (showAxis) {
+                    // Trục nối từ S vuông góc xuống tâm đáy O
+                    const p1 = new THREE.Vector3(0, -h/2, 0);
+                    const p2 = apexPos;
+                    const dashLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([p1, p2]), new THREE.LineDashedMaterial({ color: 0xef4444, dashSize: 0.2, gapSize: 0.1, linewidth: 1.5 }));
+                    dashLine.computeLineDistances();
+                    currentGroup.add(dashLine);
+
+                    // Tạo ký hiệu góc vuông tại chân đường cao O
+                    currentGroup.add(createRightAngleMark(p1, new THREE.Vector3(0.5, 0, 0.5), 0.35));
+
+                    const oH = new THREE.Object3D(); 
+                    oH.position.copy(p1); 
+                    oH.userData = { label: "O", isCenter: true };
+                    currentGroup.add(oH);
+                }
+
+            } else if (isFrustum) {
+                // --- VẼ KHUNG ĐƯỜNG THẲNG CHO CHÓP CỤT ĐỀU ---
+                basePoints.forEach((p, i) => {
+                    const nextP = basePoints[(i + 1) % basePoints.length];
+                    const pX = p.x - center.x;
+                    const pZ = p.y - center.z;
+                    const nX = nextP.x - center.x;
+                    const nZ = nextP.y - center.z;
+
+                    const tP = topPoints[i];
+                    const nextTP = topPoints[(i + 1) % topPoints.length];
+                    const tpX = tP.x - center.x;
+                    const tpZ = tP.y - center.z;
+                    const ntpX = nextTP.x - center.x;
+                    const ntpZ = nextTP.y - center.z;
+
+                    // Vẽ cạnh đáy lớn (đáy dưới)
+                    const bottomEdge = new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+                        new THREE.Vector3(pX, -h/2, pZ), new THREE.Vector3(nX, -h/2, nZ)
+                    ]), baseMat);
+                    // Vẽ cạnh đáy nhỏ (đáy trên)
+                    const topEdge = new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+                        new THREE.Vector3(tpX, h/2, tpZ), new THREE.Vector3(ntpX, h/2, ntpZ)
+                    ]), baseMat);
+                    currentGroup.add(bottomEdge, topEdge);
+
+                    // Vẽ cạnh bên hình thang cân nối từ đáy dưới lên đáy trên
+                    const sideEdge = new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+                        new THREE.Vector3(pX, -h/2, pZ), new THREE.Vector3(tpX, h/2, tpZ)
+                    ]), sideMat);
+                    currentGroup.add(sideEdge);
+
+                    // Nhãn đỉnh đáy lớn A, B, C...
+                    const bHelper = new THREE.Object3D(); 
+                    bHelper.position.set(pX, -h/2, pZ); 
+                    bHelper.userData = { label: vertexNames[i % vertexNames.length] };
+                    
+                    // Nhãn đỉnh đáy nhỏ A', B', C'...
+                    const tHelper = new THREE.Object3D(); 
+                    tHelper.position.set(tpX, h/2, tpZ); 
+                    tHelper.userData = { label: vertexNames[i % vertexNames.length] + "'" };
+                    
+                    currentGroup.add(bHelper, tHelper);
+                });
+
+                if (showAxis) {
+                    // Trục nối từ tâm đáy dưới O đến tâm đáy trên O'
+                    const p1 = new THREE.Vector3(0, -h/2, 0);
+                    const p2 = new THREE.Vector3(0, h/2, 0);
+                    const dashLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([p1, p2]), new THREE.LineDashedMaterial({ color: 0xef4444, dashSize: 0.2, gapSize: 0.1, linewidth: 1.5 }));
+                    dashLine.computeLineDistances();
+                    currentGroup.add(dashLine);
+
+                    // Ký hiệu vuông góc đáy
+                    currentGroup.add(createRightAngleMark(p1, new THREE.Vector3(0.5, 0, 0.5), 0.35));
+
+                    const oH = new THREE.Object3D(); 
+                    oH.position.copy(p1); 
+                    oH.userData = { label: "O", isCenter: true };
+
+                    const opH = new THREE.Object3D(); 
+                    opH.position.copy(p2); 
+                    opH.userData = { label: "O'", isCenter: true };
+
+                    currentGroup.add(oH, opH);
+                }
+
+            } else {
+                // --- ĐỐI VỚI HÌNH LĂNG TRỤ HOẶC HÌNH HỘP ---
+                basePoints.forEach((p, i) => {
+                    const nextP = basePoints[(i + 1) % basePoints.length];
+                    const pX = p.x - center.x;
+                    const pZ = p.y - center.z;
+                    const nX = nextP.x - center.x;
+                    const nZ = nextP.y - center.z;
+
+                    const bottomEdge = new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+                        new THREE.Vector3(pX, -h/2, pZ), new THREE.Vector3(nX, -h/2, nZ)
+                    ]), baseMat);
+                    const topEdge = new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+                        new THREE.Vector3(pX, h/2, pZ), new THREE.Vector3(nX, h/2, nZ)
+                    ]), baseMat);
+                    currentGroup.add(bottomEdge, topEdge);
+
+                    const sideEdge = new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+                        new THREE.Vector3(pX, -h/2, pZ), new THREE.Vector3(pX, h/2, pZ)
+                    ]), sideMat);
+                    currentGroup.add(sideEdge);
+
+                    const labelName = vertexNames[i % vertexNames.length];
+                    const bottomPos = new THREE.Vector3(pX, -h/2, pZ);
+                    const toCenter = new THREE.Vector3(-pX, 0, -pZ);
+                    currentGroup.add(createRightAngleMark(bottomPos, toCenter, 0.28));
+
+                    const bHelper = new THREE.Object3D(); bHelper.position.copy(bottomPos); bHelper.userData = { label: labelName };
+                    const tHelper = new THREE.Object3D(); tHelper.position.set(pX, h/2, pZ); tHelper.userData = { label: labelName + "'" };
+                    currentGroup.add(bHelper, tHelper);
+                });
+
+                if (showAxis) {
+                    const p1 = new THREE.Vector3(0, -h/2, 0);
+                    const p2 = new THREE.Vector3(0, h/2, 0);
+                    const dashLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([p1, p2]), new THREE.LineDashedMaterial({ color: 0xef4444, dashSize: 0.2, gapSize: 0.1, linewidth: 1.5 }));
+                    dashLine.computeLineDistances();
+                    currentGroup.add(dashLine);
+                    currentGroup.add(createRightAngleMark(p1, new THREE.Vector3(0.5, 0, 0.5), 0.35));
+                    const oH = new THREE.Object3D(); oH.position.copy(p1); oH.userData = { label: "O", isCenter: true };
+                    const opH = new THREE.Object3D(); opH.position.copy(p2); opH.userData = { label: "O'", isCenter: true };
+                    currentGroup.add(oH, opH);
+                }
+            }
+
+            // Tính toán giá trị hiển thị lên UI
+            if (isFrustum) {
+                // Thể tích hình chóp cụt đều: V = (h/3) * (S1 + S2 + sqrt(S1*S2))
+                const vVal = (h / 3) * (sBase + sBaseSmall + Math.sqrt(sBase * sBaseSmall));
+                document.getElementById('val-area').innerText = `${sBase.toFixed(1)} / ${sBaseSmall.toFixed(1)}`;
+                document.getElementById('val-vol').innerText = vVal.toFixed(2);
+            } else if (isPyramid) {
+                // Thể tích hình chóp: V = (1/3) * S_đáy * h
+                const vVal = (1 / 3) * sBase * h;
+                document.getElementById('val-area').innerText = sBase.toFixed(2);
+                document.getElementById('val-vol').innerText = vVal.toFixed(2);
+            } else {
+                document.getElementById('val-area').innerText = sBase.toFixed(2);
+                document.getElementById('val-vol').innerText = (sBase * h).toFixed(2);
+            }
+
+            scene.add(currentGroup);
+            updateTheoryDisplay(currentShapeType);
+        }
+
+        function onMouseMove(e) {
+            if (isDragging) {
+                cameraSpherical.theta -= (e.clientX - prevMouse.x) * 0.008;
+                cameraSpherical.phi = Math.max(0.1, Math.min(Math.PI - 0.1, cameraSpherical.phi - (e.clientY - prevMouse.y) * 0.008));
+                targetSpherical.copy(cameraSpherical);
+                prevMouse = { x: e.clientX, y: e.clientY };
+            }
+        }
+
+        function setCameraView(view, index) {
+            document.querySelectorAll('.btn-view').forEach(btn => btn.classList.remove('active-view'));
+            document.getElementById(`view-${view}`).classList.add('active-view');
+            const ind = document.getElementById('view-indicator');
+            ind.style.left = `calc(${index % 2 * 50}% + 4px)`;
+            ind.style.top = `calc(${Math.floor(index / 2) * 50}% + 4px)`;
+
+            isLerping = true; 
+            switch(view) {
+                case '3d': 
+                    targetSpherical.phi = Math.PI / 3; 
+                    targetSpherical.theta = Math.PI / 4; 
+                    break;
+                case 'top': 
+                    targetSpherical.phi = 0.001; 
+                    targetSpherical.theta = cameraSpherical.theta; 
+                    break;
+                case 'front': 
+                    targetSpherical.phi = Math.PI / 2; 
+                    targetSpherical.theta = 0; 
+                    break;
+                case 'side': 
+                    targetSpherical.phi = Math.PI / 2; 
+                    targetSpherical.theta = Math.PI / 2; 
+                    break;
+            }
+        }
+
+        function toggleLabels() {
+            showLabels = !showLabels;
+            document.getElementById('label-status').className = showLabels ? "w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]" : "w-2.5 h-2.5 rounded-full bg-slate-300";
+        }
+
+        function toggleAxis() {
+            showAxis = !showAxis;
+            document.getElementById('axis-status').className = showAxis ? "w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.5)]" : "w-2.5 h-2.5 rounded-full bg-slate-300";
+            updateShape();
+        }
+
+        function changeShape(val) { currentShapeType = val; updateShape(); }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            if (isLerping) {
+                cameraSpherical.phi = THREE.MathUtils.lerp(cameraSpherical.phi, targetSpherical.phi, LERP_SPEED);
+                cameraSpherical.theta = THREE.MathUtils.lerp(cameraSpherical.theta, targetSpherical.theta, LERP_SPEED);
+                if (Math.abs(cameraSpherical.phi - targetSpherical.phi) < 0.001 && 
+                    Math.abs(cameraSpherical.theta - targetSpherical.theta) < 0.001) {
+                    isLerping = false;
+                }
+            } else if (document.getElementById('auto-rotate-cb').checked && !isDragging) {
+                cameraSpherical.theta += 0.005;
+                targetSpherical.copy(cameraSpherical);
+            }
+
+            currentZoom = THREE.MathUtils.lerp(currentZoom, targetZoom, 0.08);
+            cameraSpherical.radius = currentZoom;
+            camera.position.setFromSpherical(cameraSpherical);
+            camera.lookAt(0, 0, 0);
+            renderer.render(scene, camera);
+
+            labelsContainer.innerHTML = "";
+            if (showLabels && currentGroup) {
+                currentGroup.children.forEach(child => {
+                    if (child.userData && child.userData.label) {
+                        const v = new THREE.Vector3();
+                        child.getWorldPosition(v);
+                        const p = v.project(camera);
+                        if (p.z < 1) {
+                            const div = document.createElement('div');
+                            div.className = 'label-node' + (child.userData.isCenter ? ' label-center' : '');
+                            div.style.left = `${(p.x * 0.5 + 0.5) * window.innerWidth}px`;
+                            div.style.top = `${(p.y * -0.5 + 0.5) * window.innerHeight}px`;
+                            div.innerText = child.userData.label;
+                            labelsContainer.appendChild(div);
+                        }
+                    }
+                });
+            }
+        }
+
+        window.onload = function() {
+            init();
+        }
+    </script>
+</body>
+</html>
